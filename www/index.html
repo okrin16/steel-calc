@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<title>حاسبة أسعار الحديد</title>
+<style>
+:root{
+  --bg:#f2f4f7; --card:#ffffff; --ink:#1b2430; --muted:#6b7686; --line:#dde2ea;
+  --brand:#1f3a5f; --brand2:#2f5d99; --input:#fff8d6; --inputline:#e6d98a; --ok:#0f7a4a; --danger:#b3261e;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#10151c; --card:#1a222d; --ink:#e8edf3; --muted:#93a0b2; --line:#2b3644; --brand:#0e1c30; --brand2:#5b93d6; --input:#2b2a17; --inputline:#6a6126; --ok:#4cc38a; --danger:#ff8a80;}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,sans-serif;font-size:16px;line-height:1.4;
+  padding-top:env(safe-area-inset-top)}
+header{background:var(--brand);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px;font-weight:700}
+header p{margin:2px 0 0;font-size:12px;opacity:.8}
+main{padding:12px 12px calc(150px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:15px;color:var(--brand2)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid.three{grid-template-columns:1fr 1fr 1fr}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+input{width:100%;padding:10px 8px;font-size:16px;border-radius:10px;border:1.5px solid var(--inputline);background:var(--input);color:var(--ink);text-align:center;font-family:inherit;min-width:0}
+input:focus{outline:2px solid var(--brand2);outline-offset:1px}
+.row{position:relative}
+.row .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.row .idx{font-weight:700;color:var(--brand2);font-size:14px}
+.del{background:none;border:0;color:var(--danger);font-size:13px;padding:4px 8px;font-family:inherit}
+.res{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center}
+.res div span{display:block;font-size:11px;color:var(--muted)}
+.res div b{font-size:15px;direction:ltr;display:inline-block}
+.res .tot b{color:var(--ok)}
+.add{width:100%;padding:12px;border-radius:12px;border:1.5px dashed var(--brand2);background:transparent;color:var(--brand2);font-size:15px;font-weight:600;font-family:inherit}
+.bar{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));background:var(--brand);color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;z-index:6}
+.bar small{opacity:.8;font-size:12px;display:block}
+.bar b{font-size:20px;direction:ltr;display:inline-block}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:7}
+nav button{flex:1;border:0;background:none;padding:12px 2px;font-size:14px;color:var(--muted);font-family:inherit;border-top:3px solid transparent}
+nav button.on{color:var(--brand2);font-weight:700;border-top-color:var(--brand2)}
+.hint{font-size:12px;color:var(--muted);margin:2px 4px 12px}
+.warn{color:var(--danger);font-size:13px}
+.foot{text-align:center;margin-top:20px}
+.foot button{background:none;border:0;color:var(--muted);font-size:12px;text-decoration:underline;font-family:inherit}
+</style>
+</head>
+<body>
+<header><h1>حاسبة أسعار الحديد</h1><p>الخانات الصفراء للإدخال والتعديل، والحفظ تلقائي</p></header>
+<main id="main"></main>
+<div class="bar"><div><small id="barLabel">المجموع</small><small id="barWeight"></small></div><b id="barTotal">0.00</b></div>
+<nav id="nav"></nav>
+
+<script>
+/* ---------- أدوات ---------- */
+const AR='٠١٢٣٤٥٦٧٨٩', FA='۰۱۲۳۴۵۶۷۸۹';
+function num(s){
+  if(s===''||s==null) return null;
+  s=String(s).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[۰-۹]/g,d=>FA.indexOf(d)).replace(/[٫,،]/g,'.').replace(/\s/g,'');
+  const v=parseFloat(s); return isNaN(v)?null:v;
+}
+function fmt(v,d=2){ return (v==null||!isFinite(v))?'—':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+
+/* ---------- المعادلات (نفس الإكسل) ---------- */
+function calcTube(r,s){
+  const a=num(r.a),b=num(r.b),t=num(r.t),l=num(r.l),n=num(r.n),ton=num(s.price),den=num(s.density);
+  if(a==null||t==null) return {};
+  const area = b==null ? Math.PI*(a-t)*t : (2*(a+b)-4*t)*t;
+  const weight = (den==null)?null: area/1e6*(l==null?0:l)*den;
+  const price = weight==null||ton==null?null: weight/1000*ton;
+  const total = price==null||n==null?null: price*n;
+  return {weight,price,total,wTotal:(weight!=null&&n!=null)?weight*n:null};
+}
+function calcSheet(r,s){
+  const w=num(r.w),l=num(r.l),t=num(r.t),n=num(r.n),ton=num(s.price),den=num(s.density);
+  if(w==null||l==null||t==null||den==null) return {};
+  const weight=w*l*t/1000*den;
+  const price=ton==null?null:weight/1000*ton;
+  const total=price==null||n==null?null:price*n;
+  return {weight,price,total,wTotal:n!=null?weight*n:null};
+}
+function beamPerMeter(no,s){
+  const x=s.table.find(e=>num(e.no)===no);
+  if(!x) return 'missing';
+  const w=num(x.w),len=num(x.len);
+  return (w==null||!len)?null:w/len;
+}
+function calcBeam(r,s){
+  const no=num(r.no),l=num(r.l),n=num(r.n),ton=num(s.price);
+  if(no==null) return {};
+  const pm=beamPerMeter(no,s);
+  if(pm==='missing') return {missing:true};
+  if(pm==null||l==null) return {pm};
+  const weight=pm*l, price=ton==null?null:weight/1000*ton;
+  const total=price==null||n==null?null:price*n;
+  return {pm,weight,price,total,wTotal:n!=null?weight*n:null};
+}
+
+/* ---------- البيانات الافتراضية (من ملف الإكسل) ---------- */
+const DEFAULTS=()=>({
+  tube:{title:'تيوب وماسورة',price:2850,density:7850,rows:[
+    {a:40,b:80,t:1.2,l:6,n:1},{a:32,b:'',t:1.2,l:6,n:1}]},
+  black:{title:'صاج أسود',price:2850,density:7850,rows:[{w:1,l:2,t:1.2,n:1}]},
+  galv:{title:'صاج مجلفن',price:3550,density:8100,rows:[{w:1,l:2,t:'',n:1}]},
+  seed:{title:'صاج مبذر',price:2900,density:8500,rows:[{w:'',l:'',t:'',n:1}]},
+  beam:{title:'كمرات',price:2600,rows:[{no:12,l:12,n:1}],table:[
+    {no:8,w:4.8,len:1},{no:10,w:6.72,len:1},{no:12,w:8.36,len:1},{no:14,w:10.1,len:1},
+    {no:16,w:12.3,len:1},{no:18,w:14.9,len:1},{no:20,w:18,len:1},{no:30,w:440,len:12}]}
+});
+const TABS=[['tube','تيوب'],['black','أسود'],['galv','مجلفن'],['seed','مبذر'],['beam','كمرات']];
+const KEY='steel-calc-v1';
+let S; try{S=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){S=null}
+if(!S||!S.tube||!S.beam) S=DEFAULTS();
+let cur=localStorage.getItem(KEY+'-tab')||'tube'; if(!S[cur]) cur='tube';
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} }
+
+/* ---------- الواجهة ---------- */
+const $=id=>document.getElementById(id);
+const inp=(sec,path,val,ph)=>`<input inputmode="decimal" autocomplete="off" data-p="${path}" value="${val==null?'':String(val).replace(/"/g,'&quot;')}" placeholder="${ph||''}">`;
+const field=(label,html)=>`<div><label>${label}</label>${html}</div>`;
+const res=(a,b,c)=>`<div class="res"><div><span>${a[0]}</span><b data-o="${a[1]}">—</b></div><div><span>${b[0]}</span><b data-o="${b[1]}">—</b></div><div class="tot"><span>${c[0]}</span><b data-o="${c[1]}">—</b></div></div>`;
+const rowHead=(i)=>`<div class="head"><span class="idx">بند ${i+1}</span><button class="del" data-del="${i}">حذف</button></div>`;
+
+function renderNav(){
+  $('nav').innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" class="${k===cur?'on':''}">${l}</button>`).join('');
+}
+function render(){
+  const s=S[cur]; let h='';
+  h+=`<div class="card"><h2>إعدادات ${s.title}</h2><div class="grid">`+
+     field('سعر الطن',inp(cur,'price',s.price))+
+     (cur==='beam'?'':field('الكثافة (كجم/م³)',inp(cur,'density',s.density)))+`</div></div>`;
+  s.rows.forEach((r,i)=>{
+    h+=`<div class="card row" data-i="${i}">`+rowHead(i);
+    if(cur==='tube'){
+      h+=`<div class="grid">`+field('العرض أو القطر (مم)',inp(cur,`rows.${i}.a`,r.a))+field('الارتفاع (مم) - فارغ للماسورة',inp(cur,`rows.${i}.b`,r.b))+
+        field('السماكة (مم)',inp(cur,`rows.${i}.t`,r.t))+field('الطول (م)',inp(cur,`rows.${i}.l`,r.l))+
+        field('العدد',inp(cur,`rows.${i}.n`,r.n))+`</div>`+res(['وزن القطعة (كجم)','weight'],['سعر القطعة','price'],['الإجمالي','total']);
+    }else if(cur==='beam'){
+      h+=`<div class="grid three">`+field('رقم الكمر',inp(cur,`rows.${i}.no`,r.no))+field('الطول (م)',inp(cur,`rows.${i}.l`,r.l))+field('العدد',inp(cur,`rows.${i}.n`,r.n))+`</div>`+
+        `<div class="warn" data-o="msg"></div>`+res(['وزن القطعة (كجم)','weight'],['سعر القطعة','price'],['الإجمالي','total']);
+    }else{
+      h+=`<div class="grid three">`+field('العرض (م)',inp(cur,`rows.${i}.w`,r.w))+field('الطول (م)',inp(cur,`rows.${i}.l`,r.l))+field('السماكة (مم)',inp(cur,`rows.${i}.t`,r.t))+`</div>`+
+        `<div style="margin-top:10px;max-width:50%">`+field('العدد',inp(cur,`rows.${i}.n`,r.n))+`</div>`+
+        res(['وزن اللوح (كجم)','weight'],['سعر اللوح','price'],['الإجمالي','total']);
+    }
+    h+=`</div>`;
+  });
+  h+=`<button class="add" data-add="1">+ إضافة بند</button>`;
+  if(cur==='beam'){
+    h+=`<div class="card" style="margin-top:14px"><h2>جدول أوزان الكمرات</h2><div class="hint">عدّل الأوزان من هنا (وزن المتر = الوزن ÷ الطول)</div>`;
+    s.table.forEach((r,i)=>{
+      h+=`<div class="grid three" style="margin-bottom:8px;align-items:end" data-ti="${i}">`+field('رقم الكمر',inp(cur,`table.${i}.no`,r.no))+field('الوزن (كجم)',inp(cur,`table.${i}.w`,r.w))+
+        field('لطول (م)',inp(cur,`table.${i}.len`,r.len))+`</div><div style="text-align:left;margin:-4px 0 10px"><button class="del" data-tdel="${i}">حذف الكمر</button></div>`;
+    });
+    h+=`<button class="add" data-tadd="1">+ إضافة كمر للجدول</button></div>`;
+  }else{
+    h+=`<div class="hint" style="margin-top:12px">${cur==='tube'?'تيوب: (2×(العرض+الارتفاع) − 4×السماكة) × السماكة. ماسورة (الارتفاع فارغ): π × (القطر − السماكة) × السماكة. ثم ÷ 1,000,000 × الطول × الكثافة':'وزن اللوح = العرض × الطول × السماكة(مم) ÷ 1000 × الكثافة'}<br>السعر = الوزن ÷ 1000 × سعر الطن</div>`;
+  }
+  h+=`<div class="foot"><button data-reset="1">إعادة كل القيم إلى الافتراضي</button></div>`;
+  $('main').innerHTML=h;
+  update();
+}
+function update(){
+  const s=S[cur]; let sum=0,wsum=0;
+  s.rows.forEach((r,i)=>{
+    const el=document.querySelector(`.row[data-i="${i}"]`); if(!el) return;
+    const c=cur==='tube'?calcTube(r,s):cur==='beam'?calcBeam(r,s):calcSheet(r,s);
+    const set=(k,v,d=2)=>{const o=el.querySelector(`[data-o="${k}"]`); if(o) o.textContent=fmt(v,d);};
+    set('weight',c.weight); set('price',c.price); set('total',c.total);
+    const m=el.querySelector('[data-o="msg"]'); if(m) m.textContent=c.missing?'رقم الكمر غير موجود في الجدول':(c.pm!=null?`وزن المتر: ${fmt(c.pm)} كجم`:'');
+    if(c.total!=null) sum+=c.total; if(c.wTotal!=null) wsum+=c.wTotal;
+  });
+  $('barLabel').textContent='مجموع '+s.title;
+  $('barTotal').textContent=fmt(sum);
+  $('barWeight').textContent='إجمالي الوزن: '+fmt(wsum)+' كجم';
+}
+function setPath(path,val){
+  const p=path.split('.'); let o=S[cur];
+  for(let i=0;i<p.length-1;i++) o=o[p[i]];
+  o[p[p.length-1]]=val;
+}
+const blank=()=>cur==='tube'?{a:'',b:'',t:'',l:'',n:1}:cur==='beam'?{no:'',l:'',n:1}:{w:'',l:'',t:'',n:1};
+
+document.addEventListener('input',e=>{
+  const p=e.target.dataset&&e.target.dataset.p; if(!p) return;
+  setPath(p,e.target.value); save(); update();
+});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.tab){cur=t.dataset.tab;try{localStorage.setItem(KEY+'-tab',cur)}catch(_){} renderNav();render();window.scrollTo(0,0);}
+  else if(t.dataset.add){S[cur].rows.push(blank());save();render();window.scrollTo(0,document.body.scrollHeight);}
+  else if(t.dataset.del!=null){ if(confirm('حذف هذا البند؟')){S[cur].rows.splice(+t.dataset.del,1);save();render();} }
+  else if(t.dataset.tadd){S.beam.table.push({no:'',w:'',len:1});save();render();window.scrollTo(0,document.body.scrollHeight);}
+  else if(t.dataset.tdel!=null){ if(confirm('حذف هذا الكمر من الجدول؟')){S.beam.table.splice(+t.dataset.tdel,1);save();render();} }
+  else if(t.dataset.reset){ if(confirm('سيتم مسح كل التعديلات والرجوع للقيم الأصلية. متأكد؟')){S=DEFAULTS();save();render();} }
+});
+renderNav(); render();
+</script>
+</body>
+</html>
